@@ -100,14 +100,14 @@ body.penal{--accent:#88374b;--wash:#f7e9ed;--bg:#f7f4f3;--paper:#fffdfc;--muted:
 </article>
 <div class="bottom"><button id="prev" class="navbtn">‹ 上一张</button><div class="actions"><button id="shuffle" class="light">随机</button><input class="jumpin num" id="jump" aria-label="跳到第几张" type="number" min="1"><button id="go" class="light">跳转</button></div><button class="navbtn" id="next">下一张 ›</button></div>
 <details class="panel queue" id="queue"><summary id="queueLabel">本组题目</summary><div class="list" id="list"></div></details>
-<div class="tools"><button id="undo" class="light" disabled>撤销标记</button><button id="export" class="light">导出进度</button><button id="import" class="light">导入进度</button><input id="file" type="file" accept=".json,application/json" hidden><button id="clearMarks" class="light">清空本课程进度</button></div>
+<div class="tools"><button id="bookmarkSave" type="button">☆ 设为书签</button><button id="bookmarkGo" type="button">返回书签</button><span id="bookmarkInfo" class="note"></span><button id="undo" class="light" disabled>撤销标记</button><button id="export" class="light">导出进度</button><button id="import" class="light">导入进度</button><input id="file" type="file" accept=".json,application/json" hidden><button id="clearMarks" class="light">清空本课程进度</button></div>
 <div id="storageInfo" class="note"></div>
 <details class="help"><summary>使用说明与资料依据</summary>
 <p>先选课程、章节和题型，在心中复述标题对应的知识点。卡住时点“查看提示”，背完点“查看答案”。“再背一遍”会把这张卡放进本课的薄弱卡。点下方“本组题目”可以直接选题。</p>
 <p>答案取自下列资料的对应段落和表格。分点模式只调整换行、序号和强调样式。点“按原段落看”可核对段落，资料中的原表按比较项目纵向排列。标题、提示、星级与自测用于练习，和资料原文分开显示。材料中的不同表述及可能的笔误均保留，未另作法条校订。</p>
 <p>刑法分论按合订本正文收录第 17、18（部分）、20、21、22、24、25 章。可按章节、题型或真题年份抽背。对照表可遮住任一栏，再逐行揭晓。“专项拆背”从长答案中另选原文段落练习。真题标签、年份和答案依据合订本，冲刺范围包括原文标注的重点、历年真题和部分专题。原文只列题目、未给出完整答案的地方另有说明。</p>
 <p>行政诉讼法按原九章和附录编排，冲刺卡优先选取文首“重点定位”列出的考点。民法分则的范围为物权编。刑诉和民法按原有单元分类，答案末尾可展开同章材料查看上下文。</p>
-<p>左右方向键翻页，H 看提示，A 看答案，1 标记薄弱，2 标记掌握。四门课分别保存进度。换设备、浏览器或文件路径前建议导出进度，再从新页面导入。</p>
+<p>左右方向键翻页，H 看提示，A 看答案，1 标记薄弱，2 标记掌握。四门课分别保存进度；各筛选条件会记住上次浏览的卡片，每门课可设置一个书签。书签与浏览位置保存在当前浏览器，不会跨设备同步；导出功能保存掌握标记。</p>
 <ul><li>刑法分论期末背诵大纲·六章合订本（罪名对照表＋真题标注）.docx</li><li>行政诉讼法期末重点整理_原九章补充完善版(1).docx</li><li>民法分论期末复习大纲(1).docx</li><li>jqz整理(精简版)(1).docx</li><li>刑事诉讼法期末复习大纲（重构版）(1).docx</li><li>刑事诉讼法期末复习大纲(1).docx</li></ul>
 <p>法条查阅　<a href="https://tjca.miit.gov.cn/zwgk/zcwj/flfg/art/2020/art_20cf1a2e1b854924b5caa744c8045d1f.html" target="_blank" rel="noopener">民法典全文</a> · <a href="https://www.court.gov.cn/fabu/xiangqing/282101.html" target="_blank" rel="noopener">物权编解释（一）</a> · <a href="https://www.court.gov.cn/zixun/xiangqing/282721.html" target="_blank" rel="noopener">担保制度解释</a> · <a href="https://www.tinghu.gov.cn/art/2024/2/19/art_20440_17188.html" target="_blank" rel="noopener">土地出让年限</a> · <a href="https://www.samr.gov.cn/zw/zfxxgk/fdzdgknr/bgt/art/2025/art_48b3b0c3f954448e996602a71fc6f878.html" target="_blank" rel="noopener">刑事诉讼法</a></p></details>
 </section></main><div class="toast" role="status" id="toast" hidden></div>
@@ -123,6 +123,18 @@ const courses=['penal','admin','civil','crim'],labels={penal:'刑法分论',admi
 const initial=()=>({group:-1,chapter:0,kind:'',star:0,mode:'all',search:'',id:'',order:[]});
 const views={penal:initial(),admin:initial(),civil:initial(),crim:initial()}, marks={penal:{},admin:{},civil:{},crim:{}}, last={penal:null,admin:null,civil:null,crim:null}, expanded={penal:new Set([0]),admin:new Set([0]),civil:new Set([0]),crim:new Set([0])};
 let course='penal',v,deck,cards=[],idx=0,selected=new Set(),showH=false,showA=false,toastTimer,doneLast=false;
+// Positions and bookmarks are kept separate from the original progress data.
+const placeKey='exam-law-positions-v1';
+let places={};
+try { const stored=JSON.parse(localStorage.getItem(placeKey)||'{}'); if(stored&&typeof stored==='object'&&!Array.isArray(stored)) places=stored } catch(e) {}
+function filterKey(view){return JSON.stringify([view.group,view.chapter,view.kind,view.star,view.mode,view.search.trim(),view.order])}
+function coursePlaces(){if(!places[course]||typeof places[course]!=='object')places[course]={positions:{},bookmark:null};if(!places[course].positions)places[course].positions={};return places[course]}
+function savePlaces(){try{localStorage.setItem(placeKey,JSON.stringify(places))}catch(e){$('storage').hidden=false}}
+function rememberPosition(){if(!v||!v.id)return;const p=coursePlaces(), k=filterKey(v);delete p.positions[k];p.positions[k]=v.id;const keys=Object.keys(p.positions);if(keys.length>200)delete p.positions[keys[0]];savePlaces()}
+function bookmarkPanel(){const b=coursePlaces().bookmark, card=b&&deck.cards.find(c=>c.id===b.id);$('bookmarkGo').disabled=!card;$('bookmarkInfo').textContent=card?'书签：'+card.q:'本课程尚未设置书签'}
+function saveBookmark(){if(!cards[idx])return;coursePlaces().bookmark={id:cards[idx].id,view:{...v,order:v.order.slice()}};savePlaces();bookmarkPanel();message('已保存本课程书签')}
+function goBookmark(){const b=coursePlaces().bookmark;if(!b||!deck.cards.some(c=>c.id===b.id))return;rememberPosition();Object.assign(v,initial(),b.view,{id:b.id,order:Array.isArray(b.view?.order)?b.view.order.slice():[]});if(v.group>=0)expanded[course].add(v.group);rebuild(true);scrollCard();message('已返回书签')}
+
 const el=(tag,txt,cl)=>{const e=document.createElement(tag);if(txt!==undefined)e.textContent=txt;if(cl)e.className=cl;return e};
 function btn(label,run,cls='',on=false){let b=el('button',label,cls+(on?' on':''));b.type='button';b.onclick=run;if(on)b.setAttribute('aria-pressed','true');return b}
 const shortNames={p:'刑法分论 · 合订本',c:'刑诉 · 复习大纲',x:'刑诉 · 重构版大纲',a:'行政诉讼法 · 九章重点整理',m:'民法 · 复习大纲',t:'民法 · 老师知识点汇总'};
@@ -326,7 +338,7 @@ function fit(c,mode=v.mode){return (mode==='all'||(mode==='focus'?c.focus:st(c)=
 function setCourse(k){course=k;v=views[k];deck=decks[k];document.body.className=k;
  for(const id of courses){$(id).classList.toggle('on',id===k);$(id).setAttribute('aria-pressed',String(id===k))}
  $('courseName').textContent=labels[k];$('queue').open=false;rebuild(true)}
-function change(patch){Object.assign(v,patch,{order:[],id:''});rebuild()}
+function change(patch){rememberPosition();const previous=v.id;Object.assign(v,patch,{order:[]});v.id=coursePlaces().positions[filterKey(v)]||previous;rebuild(true)}
 function scope(g,n=0){if(g>=0)expanded[course].add(g);change({group:g,chapter:n})}
 function options(id,rows,pick){const node=$(id);node.replaceChildren();for(const [val,name] of rows){const opt=el('option',name);opt.value=val;node.append(opt)}node.value=String(pick)}
 function rebuild(resume=false){const valid=deck.cards.filter(c=>fit(c));const order=new Map(v.order.map((x,i)=>[x,i]));cards=order.size?valid.sort((a,b)=>(order.get(a.id)??1e5)-(order.get(b.id)??1e5)):valid;
@@ -347,7 +359,7 @@ function buildNav(){const nav=$('units');nav.replaceChildren();let full=btn('全
 function updatePanel(){const total=deck.cards.length,done=deck.cards.filter(c=>st(c)==='done').length,weak=deck.cards.filter(c=>st(c)==='weak').length;
  $('learned').textContent=done;$('weak').textContent=weak;$('unseen').textContent=total-done-weak;$('progress').textContent=total+' 张 · 已掌握 '+Math.round(done*100/total)+'%';$('mbar').style.width=done*100/total+'%';$('wbar').style.width=weak*100/total+'%';
  $('undo').disabled=!last[course];
- controls();buildNav();$('modes').replaceChildren();
+ controls();buildNav();bookmarkPanel();$('modes').replaceChildren();
  for(const [id,name] of Object.entries(modes)){let b=btn(name,()=>change({mode:id}),'',v.mode===id);b.dataset.mode=id;b.append(el('small',deck.cards.filter(c=>fit(c,id)).length));$('modes').append(b)}
  const kinds=Array.from(new Set(deck.cards.map(c=>c.kind)));
  options('kind',[['','全部题型'],...kinds.map(k=>[k,k])],v.kind);$('star').value=String(v.star);
@@ -367,7 +379,7 @@ function draw(){const c=cards[idx];v.id=c?.id||'';showA=showH=false;selected.cle
  $('state').hidden=st(c)==='unseen';$('state').textContent=modes[st(c)];$('position').textContent=(idx+1)+' / '+cards.length;
  $('instruction').textContent=c.choices?(c.kind==='多选'?'可选多项。选好后点“核对答案”。':'可点选一项，或直接在心里作答。'):c.kind==='名词解释'?'心中解释这个概念，试着说全关键限定。':c.kind.endsWith('论述')?'先回忆答题框架，再逐层补充理由。':c.kind.endsWith('案例')?'先判断结论，再把事实逐项代入规则。':'先在心里完整复述，卡住时再看提示。';
  $('hintText').textContent=c.h;showSource(c);reveal()}
- queue();save()}
+ queue();rememberPosition();save()}
 function reveal(){const c=cards[idx];if(!c)return;
  $('hint').hidden=!showH;$('answer').hidden=!showA;$('instruction').hidden=showH||showA;
  $('hintBtn').textContent=showH?'收起提示':'查看提示';$('hintBtn').setAttribute('aria-expanded',String(showH));$('answerBtn').textContent=showA?'收起答案':(c.choices&&selected.size?'核对答案':'查看答案');$('answerBtn').setAttribute('aria-expanded',String(showA));
@@ -382,7 +394,7 @@ function mark(state){const c=cards[idx];if(!c)return;const before=st(c),oldIndex
  let reachedEnd=oldIndex>=(drop?cards.length:cards.length-1);
  idx=cards.length===0?0:drop?Math.min(oldIndex,cards.length-1):Math.min(oldIndex+1,cards.length-1);
  updatePanel();draw();$('end').hidden=!(reachedEnd&&cards.length&&!drop);message(state==='done'?'已标记掌握':'已放入本课薄弱卡');scrollCard()}
-function resetFilters(){Object.assign(v,initial());rebuild()}
+function resetFilters(){rememberPosition();const previous=v.id;Object.assign(v,initial());v.id=coursePlaces().positions[filterKey(v)]||previous;rebuild(true)}
 function shuffle(){if(v.order.length){v.order=[];rebuild();return}
  let arr=cards.map(c=>c.id);for(let i=arr.length-1;i>0;i--){let k=Math.floor(Math.random()*(i+1));[arr[i],arr[k]]=[arr[k],arr[i]]}
  if(arr.length>1&&arr[0]===v.id)[arr[1],arr[0]]=[arr[0],arr[1]];v.order=arr;rebuild()}
@@ -398,6 +410,7 @@ $('prev').onclick=()=>move(idx-1);$('next').onclick=()=>move(idx+1);$('go').oncl
 $('hintBtn').onclick=()=>{showH=!showH;reveal()};$('answerBtn').onclick=()=>{showA=!showA;reveal()};
 $('again').onclick=()=>mark('weak');$('done').onclick=()=>mark('done');$('undo').onclick=()=>{let item=last[course];if(!item)return;if(item.before==='unseen')delete marks[course][item.id];else marks[course][item.id]=item.before;Object.assign(v,item.view);last[course]=null;rebuild(true);message('已撤销上次标记')};
 $('clearMarks').onclick=()=>{if(!confirm('只清空“'+labels[course]+'”的复习进度？其他课程不受影响。'))return;marks[course]={};last[course]=null;resetFilters();message('本课程标记已清空')};
+$('bookmarkSave').onclick=saveBookmark;$('bookmarkGo').onclick=goBookmark;
 $('export').onclick=exportProgress;$('import').onclick=()=>$('file').click();$('file').onchange=e=>importProgress(e.target.files[0]);
 document.addEventListener('keydown',e=>{if(['INPUT','SELECT','TEXTAREA'].includes(e.target.tagName)||e.ctrlKey||e.altKey||e.metaKey||e.repeat||!cards.length)return;
  const item={arrowleft:'prev',arrowright:'next',h:'hintBtn',a:'answerBtn','1':'again','2':'done'}[e.key.toLowerCase()];if(item){e.preventDefault();$(item).click()}});
